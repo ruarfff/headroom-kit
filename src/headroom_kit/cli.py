@@ -184,8 +184,8 @@ def print_gui_help(command: str) -> None:
         print("Usage: headroom-kit run copilot-vscode -- [path]")
     elif command == "copilot-app-headroom":
         print("Usage: headroom-kit run copilot-app --")
-        print("Quit GitHub Copilot first. Uses a separate profile with Headroom models selected.")
-        print("Sign in once in that profile. HEADROOM_COPILOT_APP_DATA_DIR sets its location.")
+        print("Uses your normal Copilot profile. Quit Copilot before switching launch modes.")
+        print("Set HEADROOM_COPILOT_APP_DATA_DIR only for a separate Kit-managed profile.")
     else:
         print("Usage: headroom-kit run codex-app --")
     print("Launch with a shared local Headroom proxy. Use headroom-kit status/stop to manage it.")

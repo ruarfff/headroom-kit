@@ -94,7 +94,7 @@ Install and sign in to the agent yourself. Kit does not install it.
 | --- | --- |
 | `codex` | Existing Codex sign-in. Built-in OpenAI provider only. |
 | `copilot` | `headroom-kit copilot-auth login`, then a Copilot CLI that honours `COPILOT_API_URL`. |
-| `copilot-app` | macOS only. Quit GitHub Copilot before launch. Uses a separate profile with Headroom models. |
+| `copilot-app` | macOS only. Run `headroom-kit copilot-auth login` once. Quit Copilot before switching launch modes. Both use [your normal profile](docs/usage.md#copilot-macos-app). |
 | `pi` | Pi installed. Copilot routing uses `headroom-kit copilot-auth login`. |
 | `opencode` | OpenCode v2. |
 | `copilot-vscode` | `code` or `code-insiders`. Uses an isolated profile, not your normal editor data. |

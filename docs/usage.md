@@ -31,19 +31,26 @@ Use the same account in Copilot and Headroom. Routed requests use Headroom's OAu
 
 ## Copilot macOS app
 
-Authorize Headroom with `headroom-kit copilot-auth login`, then quit GitHub Copilot and run:
+Run `headroom-kit copilot-auth login` once with the same GitHub account you use in Copilot. Quit Copilot with **⌘Q**, then run
 
 ```sh
 headroom-kit run copilot-app --
 ```
 
-Kit opens a separate app profile, adds a **Headroom Copilot** provider from the live model catalog, and selects a routed model. Sign in to GitHub once in this profile. Normal app launches keep their own sign-in, sessions, settings, and model selection.
+Copilot opens with your usual sign-in, history, settings and model selection. Kit passes `COPILOT_API_URL` to this launch only. Copilot chooses its native models and protocols. Kit does not open the normal profile database or add a provider. Custom providers with their own endpoints can bypass this route.
 
-The default profile is `~/.local/share/headroom-kit/copilot-app`, or `$XDG_DATA_HOME/headroom-kit/copilot-app` when set. Set `HEADROOM_COPILOT_APP_DATA_DIR` to choose another empty directory. `HEADROOM_COPILOT_APP_PATH` selects the installed app bundle. Quit either app profile before you switch launches.
+To switch back, quit Copilot and reopen it from the Dock or Finder. Closing a window can leave the same process running. A normal launch uses Copilot's own endpoint even if the shared Headroom proxy is still running.
 
-Each launch updates the managed provider and preserves your selected Headroom model when it is still available. GPT models that require Responses use that API; models with Chat Completions support use that API. Kit also sets `COPILOT_API_URL` for the app, so native Copilot models, Auto, and Fusion use Headroom too. A removed model selection falls back to an available routed model.
+### Reopen an older Kit profile
 
-This integration uses the app's private provider database while the app is closed. Kit checks the provider tables, not the app's global database version. Required column types, nullable/default requirements, unique keys, and foreign-key targets must remain compatible. Extra optional, defaulted, or generated columns are allowed. Incompatible layouts stop before model settings change; other SQL constraint failures roll back all model changes. Initial profile setup waits for complete provider tables and their referenced keys. Kit does not copy credentials from the normal profile.
+Earlier releases kept separate history. Kit leaves that history in place. To reopen it, quit Copilot and select the previous directory for one launch.
+
+```sh
+HEADROOM_COPILOT_APP_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/headroom-kit/copilot-app" \
+  headroom-kit run copilot-app --
+```
+
+Only an explicit profile directory enables the separate sign-in and managed Headroom provider. Kit checks the provider tables and updates that private database while the app is closed. Unset `HEADROOM_COPILOT_APP_DATA_DIR` and remove `copilotAppDataDir` from your config to use the normal profile again.
 
 ## Pi
 

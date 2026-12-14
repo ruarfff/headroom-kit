@@ -49,6 +49,7 @@ Install the standalone CLI and prove the tested Headroom release is importable. 
    | --- | --- | --- |
    | `codex` | `headroom-kit run codex --` | Existing `codex login`. Built-in OpenAI provider only. |
    | `copilot` | `headroom-kit run copilot --` | `headroom-kit copilot-auth login`, then a Copilot CLI that honours `COPILOT_API_URL`. |
+   | `copilot-app` | `headroom-kit run copilot-app --` | macOS only. Use `headroom-kit copilot-auth login` with the same account. Quit Copilot before switching launch modes. Both use the normal profile by default. |
    | `pi` | `headroom-kit run pi -- --provider <provider> --model <model-id>` | Pi installed. Copilot routing uses `headroom-kit copilot-auth login`. |
    | `opencode` | `headroom-kit run opencode --` | OpenCode v2. |
    | `copilot-vscode` | `headroom-kit run copilot-vscode -- .` | `code` or `code-insiders`. Isolated profile, not normal editor data. |

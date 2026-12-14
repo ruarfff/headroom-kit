@@ -1,4 +1,4 @@
-"""Copilot app isolation and provider contracts using local processes and SQLite."""
+"""Copilot launch routing and optional private profile setup."""
 
 import json
 import os
@@ -179,6 +179,58 @@ class CopilotAppTests(unittest.TestCase):
                 "SELECT value FROM app_state WHERE key='copilot-selected-model'"
             ).fetchone()[0]
 
+    def test_default_launch_routes_only_this_process_and_leaves_profiles_alone(self) -> None:
+        self.cfg["copilotAppDataDir"] = None
+        original = {
+            "HOME": str(self.home),
+            "NO_PROXY": "localhost,127.0.0.1",
+            "no_proxy": "localhost,127.0.0.1",
+            "COPILOT_API_URL": "https://elsewhere.example.invalid",
+            "COPILOT_PROVIDER_BASE_URL": "https://other.example.invalid",
+            "ELECTRON_RUN_AS_NODE": "1",
+        }
+        legacy = self.home / ".local/share/headroom-kit/copilot-app"
+        legacy.mkdir(parents=True)
+        (legacy / "data.db").write_bytes(b"existing private history")
+        (self.normal / "settings.json").write_text('{"model":"auto"}')
+        before = {p: p.read_bytes() for p in self.home.rglob("*") if p.is_file()}
+        child = original.copy()
+        app = self.app()
+        result = copilot_app.launch(app, self.endpoint, 3, "fake-open", self.launch, child)
+        self.assertEqual(result, 0)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(len(self.launched), 1)
+        args, env = self.launched[0]
+        self.assertEqual(args[-2:], ["-a", str(self.bundle)])
+        self.assertNotIn("--config-dir", args)
+        self.assertFalse(any(arg.startswith("COPILOT_HOME=") for arg in args))
+        self.assertNotIn("COPILOT_HOME", env)
+        self.assertNotIn("COPILOT_PROVIDER_BASE_URL", env)
+        self.assertNotIn("ELECTRON_RUN_AS_NODE", env)
+        for key in ("COPILOT_API_URL", "NO_PROXY", "no_proxy"):
+            self.assertIn(f"{key}={env[key]}", args)
+        self.assertEqual(env["COPILOT_API_URL"], self.endpoint)
+        self.assertEqual(child, original)
+        self.assertEqual({p: p.read_bytes() for p in self.home.rglob("*") if p.is_file()}, before)
+        self.assertFalse((legacy / "bootstrap.json").exists())
+
+    def test_default_session_needs_no_profile_or_model_catalog(self) -> None:
+        self.cfg["copilotAppDataDir"] = None
+        self.catalog = {"data": []}
+        result = session.session(
+            self.cfg,
+            "copilot-app-headroom",
+            [],
+            "test-version",
+            desktop=self.desktop,
+            authorize=self.authorize,
+            start_proxy=self.start_proxy,
+            launch=self.launch,
+        )
+        self.assertEqual(result, 0)
+        self.assertEqual(self.calls, ["auth", "proxy"])
+        self.assertEqual(self.launched[0][1]["COPILOT_API_URL"], self.endpoint)
+
     def test_fresh_profile_bootstrap_and_launch_leave_normal_data_unchanged(self) -> None:
         normal = (self.normal / "data.db").read_bytes()
         app = self.app()
@@ -231,12 +283,16 @@ class CopilotAppTests(unittest.TestCase):
         self.assertFalse(self.data.exists())
 
     def test_running_app_is_rechecked_after_preflight(self) -> None:
-        app = self.app()
-        self.running.touch()
-        with self.assertRaisesRegex(KitError, "Quit GitHub Copilot"):
-            copilot_app.launch(app, self.endpoint, 3, "fake-open", self.launch, {})
-        self.assertFalse(self.data.exists())
-        self.assertEqual(self.launched, [])
+        for directory in (None, str(self.data)):
+            with self.subTest(directory=directory):
+                self.cfg["copilotAppDataDir"] = directory
+                app = self.app()
+                self.running.touch()
+                with self.assertRaisesRegex(KitError, "Quit GitHub Copilot"):
+                    copilot_app.launch(app, self.endpoint, 3, "fake-open", self.launch, {})
+                self.running.unlink()
+                self.assertFalse(self.data.exists())
+                self.assertEqual(self.launched, [])
 
     def test_normal_profile_ancestors_descendants_and_symlinks_are_rejected(self) -> None:
         alias = self.root / "normal alias"

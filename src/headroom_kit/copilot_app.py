@@ -1,4 +1,4 @@
-"""Launch Copilot with a private profile and managed Headroom model providers."""
+"""Route one Copilot app launch, using its normal profile by default."""
 
 import json
 import os
@@ -63,11 +63,15 @@ OMITTED_COLUMNS = {"created_at", "updated_at", "account_id"}
 @dataclass(frozen=True)
 class App:
     bundle: Path
-    executable: Path
     bundle_id: str
+    lookup: str
+
+
+@dataclass(frozen=True)
+class IsolatedApp(App):
+    executable: Path
     data: Path
     protected: tuple[Path, ...]
-    lookup: str
 
 
 @dataclass(frozen=True)
@@ -139,8 +143,6 @@ def preflight(
 ) -> App:
     if platform != "darwin":
         raise KitError("copilot-app supports macOS only. Use headroom-kit run copilot on Linux.")
-    home = home or Path.home()
-    env = os.environ if env is None else env
     bundle = (
         Path(cfg["copilotAppPath"] or "/Applications/GitHub Copilot.app").expanduser().resolve()
     )
@@ -155,17 +157,20 @@ def preflight(
         raise KitError(
             "HEADROOM_COPILOT_APP_PATH must point to an installed macOS app bundle."
         ) from None
-    base = Path(env.get("XDG_DATA_HOME", str(home / ".local/share")))
-    data = (
-        Path(cfg["copilotAppDataDir"] or base / "headroom-kit/copilot-app").expanduser().resolve()
-    )
+    app = App(bundle, bundle_id, lookup)
+    check_closed(app)
+    if cfg["copilotAppDataDir"] is None:
+        return app
+
+    home = home or Path.home()
+    env = os.environ if env is None else env
+    data = Path(cfg["copilotAppDataDir"]).expanduser().resolve()
     protected = [(home / ".copilot").resolve()]
     if env.get("COPILOT_HOME"):
         protected.append(Path(env["COPILOT_HOME"]).expanduser().resolve())
-    app = App(bundle, binary, bundle_id, data, tuple(protected), lookup)
-    check_closed(app)
-    check_profile(data, app.protected)
-    return app
+    isolated = IsolatedApp(bundle, bundle_id, lookup, binary, data, tuple(protected))
+    check_profile(isolated.data, isolated.protected)
+    return isolated
 
 
 def column_type_supported(declared: str, name: str) -> bool:
@@ -264,7 +269,7 @@ def check_database(data: Path) -> bool:
         return False
 
 
-def bootstrap(app: App, timeout: int, env: Mapping[str, str]) -> None:
+def bootstrap(app: IsolatedApp, timeout: int, env: Mapping[str, str]) -> None:
     pending = app.data / BOOTSTRAP_MARKER
     if check_database(app.data):
         pending.unlink(missing_ok=True)
@@ -412,7 +417,7 @@ def sync_models(connection: sqlite3.Connection, models: list[Model]) -> None:
     )
 
 
-def configure(app: App, endpoint: str, models: list[Model]) -> None:
+def configure(app: IsolatedApp, endpoint: str, models: list[Model]) -> None:
     check_closed(app)
     check_profile(app.data, app.protected)
     try:
@@ -445,6 +450,19 @@ def configure(app: App, endpoint: str, models: list[Model]) -> None:
         ) from None
 
 
+def prepare_isolated_profile(
+    app: IsolatedApp, endpoint: str, timeout: int, env: Mapping[str, str]
+) -> None:
+    check_profile(app.data, app.protected)
+    models = fetch_models(endpoint)
+    app.data.mkdir(parents=True, exist_ok=True, mode=0o700)
+    marker = app.data / MARKER
+    if not marker.exists():
+        marker.write_text(MARKER_CONTENT)
+    bootstrap(app, timeout, env)
+    configure(app, endpoint, models)
+
+
 def launch(
     app: App,
     endpoint: str,
@@ -457,33 +475,22 @@ def launch(
         runtime_dir() / "copilot-app.lock", "Timed out waiting for Copilot app startup.", timeout
     ):
         check_closed(app)
-        check_profile(app.data, app.protected)
-        models = fetch_models(endpoint)
-        app.data.mkdir(parents=True, exist_ok=True, mode=0o700)
-        marker = app.data / MARKER
-        if not marker.exists():
-            marker.write_text(MARKER_CONTENT)
         child = {
             key: value for key, value in env.items() if not key.startswith("COPILOT_PROVIDER_")
         }
         for key in ("ELECTRON_RUN_AS_NODE", "COPILOT_API_URL"):
             child.pop(key, None)
-        child["COPILOT_HOME"] = str(app.data)
-        bootstrap(app, timeout, child)
-        configure(app, endpoint, models)
-        # Native Copilot models, Auto, and Fusion ignore the custom provider.
-        # Route them through Headroom as the Copilot CLI launch does.
+        args = [open_command, "-n"]
+        target = ["-a", str(app.bundle)]
+        if isinstance(app, IsolatedApp):
+            child["COPILOT_HOME"] = str(app.data)
+            prepare_isolated_profile(app, endpoint, timeout, child)
+            args += ["--env", f"COPILOT_HOME={app.data}"]
+            target += ["--args", "--config-dir", str(app.data)]
+        # The native provider reads this at launch. Never persist it in Copilot's settings.
         child["COPILOT_API_URL"] = endpoint
-        args = [
-            open_command,
-            "-n",
-            "--env",
-            f"COPILOT_HOME={app.data}",
-            "--env",
-            f"COPILOT_API_URL={endpoint}",
-        ]
-        for key in ("NO_PROXY", "no_proxy"):
+        for key in ("COPILOT_API_URL", "NO_PROXY", "no_proxy"):
             if key in child:
                 args += ["--env", f"{key}={child[key]}"]
-        say(f"Launching Copilot with its Headroom profile: {app.data}")
-        return run([*args, "-a", str(app.bundle), "--args", "--config-dir", str(app.data)], child)
+        say("Launching GitHub Copilot through Headroom.")
+        return run([*args, *target], child)
