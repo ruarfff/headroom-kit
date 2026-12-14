@@ -60,7 +60,7 @@ Headroom may download model files, such as Kompress weights, the first time a pr
 | `HEADROOM_COPILOT_EXECUTABLE` | `copilot` | `copilotExecutable` |
 | `HEADROOM_COPILOT_PORT` | 8787 | `copilotPort` |
 | `HEADROOM_COPILOT_APP_PATH` | `/Applications/GitHub Copilot.app` | `copilotAppPath` |
-| `HEADROOM_COPILOT_APP_DATA_DIR` | `$XDG_DATA_HOME/headroom-kit/copilot-app`, or `~/.local/share/headroom-kit/copilot-app` | `copilotAppDataDir` |
+| `HEADROOM_COPILOT_APP_DATA_DIR` | Unset. Copilot uses its normal profile. | `copilotAppDataDir` |
 | `HEADROOM_PI_EXECUTABLE` | `pi` | `piExecutable` |
 | `HEADROOM_PI_PORT` | 8790 | `piPort` |
 | `HEADROOM_OPENCODE_EXECUTABLE` | `opencode` | `opencodeExecutable` |
@@ -79,7 +79,9 @@ When Pi or OpenCode explicitly selects `github-copilot`, Kit opens the shared Co
 
 Kit uses `open` on macOS and `xdg-open` on Linux when `DISPLAY` or `WAYLAND_DISPLAY` is set. SSH sessions, headless Linux sessions, and systems without an opener skip browser launch. Agent help, status, stop, and authentication commands do not open the dashboard. Browser errors do not stop the agent; the opener has a three-second timeout.
 
-The Copilot app data directory must be empty or already managed by Kit. It must be separate from `~/.copilot` and any inherited `COPILOT_HOME`, including their ancestors and children. Kit rejects links that escape the private profile. Do not copy your normal app database into this directory; sign in once in the new profile instead.
+Leave `copilotAppDataDir` unset to share your usual Copilot history, models and settings across launches. Kit passes the local endpoint to the app process and leaves the profile database alone.
+
+Setting this option selects an isolated profile. Use an empty directory or an existing Kit profile. It must be separate from `~/.copilot` and any inherited `COPILOT_HOME`, including their ancestors and children. Kit rejects links that escape the private profile. See [how to reopen an older Kit profile](usage.md#copilot-macos-app).
 
 ## Compression and storage
 
