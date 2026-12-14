@@ -13,7 +13,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Same-repository branches already run the macOS job on push.
+        os: >-
+          ${{ fromJSON(
+            github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]'
+          ) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
