@@ -31,6 +31,13 @@ Issues = "https://github.com/ruarfff/headroom-kit/issues"
 
 [project.scripts]
 headroom-kit = "headroom_kit.cli:main"
+codex-headroom = "headroom_kit.cli:shortcut"
+codex-app-headroom = "headroom_kit.cli:shortcut"
+copilot-headroom = "headroom_kit.cli:shortcut"
+copilot-app-headroom = "headroom_kit.cli:shortcut"
+copilot-vscode-headroom = "headroom_kit.cli:shortcut"
+pi-headroom = "headroom_kit.cli:shortcut"
+opencode-headroom = "headroom_kit.cli:shortcut"
 
 [dependency-groups]
 dev = [

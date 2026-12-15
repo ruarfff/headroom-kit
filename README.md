@@ -13,11 +13,15 @@ agent -> headroom-kit -> Headroom on 127.0.0.1 -> model provider
 
 ## Install
 
+Using Nix? [Install with Home Manager or plain Nix](docs/nix.md). Home Manager can keep Kit up to date without a separate flake or a version pin.
+
 You need Python 3.13 and the agent you want to launch. Kit and its pinned Headroom dependency install into the same environment:
 
 ```sh
 uv tool install --python 3.13 headroom-kit
 ```
+
+To update a tool install, run `uv tool upgrade headroom-kit`.
 
 A normal virtual environment works too:
 
@@ -62,7 +66,7 @@ headroom-kit status
 headroom-kit stop <port>
 ```
 
-Agents: `codex`, `codex-app`, `copilot`, `copilot-app`, `copilot-vscode`, `pi`, `opencode`.
+Each [agent](#agents) also has a shortcut. For example, `copilot-headroom --model auto` runs `headroom-kit run copilot -- --model auto`. All shortcut arguments go to the agent. Use the full command to pass Kit's `--config` option.
 
 ```sh
 headroom-kit copilot-auth login
@@ -90,15 +94,15 @@ Built-in defaults are enough for a normal install. `--config` accepts a JSON obj
 
 Install and sign in to the agent yourself. Kit does not install it.
 
-| Agent | Prerequisite |
-| --- | --- |
-| `codex` | Existing Codex sign-in. Built-in OpenAI provider only. |
-| `copilot` | `headroom-kit copilot-auth login`, then a Copilot CLI that honours `COPILOT_API_URL`. |
-| `copilot-app` | macOS only. Run `headroom-kit copilot-auth login` once. Quit Copilot before switching launch modes. Both use [your normal profile](docs/usage.md#copilot-macos-app). |
-| `pi` | Pi installed. Copilot routing uses `headroom-kit copilot-auth login`. |
-| `opencode` | OpenCode v2. |
-| `copilot-vscode` | `code` or `code-insiders`. Uses an isolated profile, not your normal editor data. |
-| `codex-app` | macOS only. Quit Codex before launch. |
+| Agent | Shortcut | Prerequisite |
+| --- | --- | --- |
+| `codex` | `codex-headroom` | Existing Codex sign-in. Built-in OpenAI provider only. |
+| `copilot` | `copilot-headroom` | `headroom-kit copilot-auth login`, then a Copilot CLI that honours `COPILOT_API_URL`. |
+| `copilot-app` | `copilot-app-headroom` | macOS only. Run `headroom-kit copilot-auth login` once. Quit Copilot before switching launch modes. Both use [your normal profile](docs/usage.md#copilot-macos-app). |
+| `pi` | `pi-headroom` | Pi installed. Copilot routing uses `headroom-kit copilot-auth login`. |
+| `opencode` | `opencode-headroom` | OpenCode v2. |
+| `copilot-vscode` | `copilot-vscode-headroom` | `code` or `code-insiders`. Uses an isolated editor profile. |
+| `codex-app` | `codex-app-headroom` | macOS only. Quit Codex before launch. |
 
 Windows is not part of this package. Linux and macOS CLI lifecycle checks run in CI. GUI behaviour is platform-specific; live Linux agent support is not verified. Details are in [usage](docs/usage.md) and [validation](docs/validation.md).
 

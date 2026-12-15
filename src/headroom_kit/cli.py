@@ -5,6 +5,7 @@ import signal
 import subprocess
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from headroom_kit.copilot import run_copilot_auth
 from headroom_kit.proxy import management
@@ -33,6 +34,12 @@ AGENTS = {
 }
 CLI_AGENTS = ("codex-headroom", "copilot-headroom", "pi-headroom", "opencode-headroom")
 GUI_AGENTS = ("codex-app-headroom", "copilot-app-headroom", "copilot-vscode-headroom")
+
+
+def shortcut() -> int:
+    """Run <agent>-headroom with all arguments forwarded to the agent."""
+    agent = Path(sys.argv[0]).name.removesuffix("-headroom")
+    return main(["run", agent, "--", *sys.argv[1:]])
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -162,6 +169,8 @@ def print_help() -> None:
   headroom-kit --version
 
 Agents: codex, codex-app, copilot, copilot-app, copilot-vscode, pi, opencode.
+Each agent has a shortcut. For example, copilot-headroom --model auto
+runs headroom-kit run copilot -- --model auto.
 
 --config is a JSON object of non-secret integration defaults. HEADROOM_*
 environment variables override the file, which overrides built-in defaults.
