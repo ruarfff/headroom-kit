@@ -121,7 +121,7 @@ def _lifecycle(venv: Path, work: Path) -> None:
     health = json.loads(first.stdout)
     assert health["ready"] is True and health["version"] == TESTED_HEADROOM
     again = subprocess.run(
-        [cli, "run", "codex", "--", "exec", "stub"],
+        [str(venv / "bin/codex-headroom"), "exec", "stub"],
         cwd=Path("/"),
         env=env,
         capture_output=True,
@@ -138,7 +138,23 @@ def _lifecycle(venv: Path, work: Path) -> None:
     assert stopped.returncode == 0, stopped.stderr
 
 
-def _assert_tool_auth(tmp_path: Path, artifact: Path) -> None:
+def _assert_shortcuts(bin_dir: Path, work: Path, env: dict[str, str]) -> None:
+    for agent in ("codex", "copilot", "pi", "opencode"):
+        stub = bin_dir / agent
+        stub.write_text('#!/bin/sh\nprintf "%s\\n" "${0##*/}" "$@"\nexit 23\n')
+        stub.chmod(0o755)
+        args = ["--help", "--", "two words", "--config", "agent.json"]
+        result = _run([f"{agent}-headroom", *args], work, env)
+        assert result.returncode == 23, result.stderr
+        assert result.stdout.splitlines() == [agent, *args]
+
+    for agent in ("codex-app", "copilot-app", "copilot-vscode"):
+        result = _run([f"{agent}-headroom", "--help"], work, env)
+        assert result.returncode == 0, result.stderr
+        assert f"headroom-kit run {agent} --" in result.stdout
+
+
+def _assert_tool_install(tmp_path: Path, artifact: Path) -> None:
     home = tmp_path / "tool-home"
     tool_dir = home / "tools"
     bin_dir = home / "bin"
@@ -157,6 +173,7 @@ def _assert_tool_auth(tmp_path: Path, artifact: Path) -> None:
     clean = {"HOME": str(home), "PATH": f"{bin_dir}:/usr/bin:/bin"}
     missing = _run(["sh", "-c", "command -v headroom"], Path("/"), clean)
     assert missing.returncode != 0
+    _assert_shortcuts(bin_dir, unrelated, clean)
     help_result = _run(["headroom-kit", "copilot-auth", "--help"], Path("/"), clean)
     assert help_result.returncode == 0, help_result.stderr
     assert "headroom-kit copilot-auth" in help_result.stdout
@@ -204,5 +221,5 @@ def test_wheel_and_sdist_install_and_run(tmp_path: Path) -> None:
         _assert_cli(venv, work)
         if label == "wheel":
             _lifecycle(venv, work)
-            _assert_tool_auth(tmp_path, artifact)
+            _assert_tool_install(tmp_path, artifact)
             _assert_prefix_import(venv, work)
